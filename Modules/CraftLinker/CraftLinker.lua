@@ -38,7 +38,7 @@ local DEFAULTS = {
     stats = {},           -- [professionName] = { rank, recipes } as of the last window close
     links = {},            -- [professionName] = tradeSkillLink, filled in as windows are opened
     materials = true,     -- answer a craftable item / recipe link with its materials and what you have
-    recipes = {},         -- [professionName][recipeSpellId] = { n = name, it = itemId, r = { {itemId, count, name}, ... } }
+    shareAlts = true,     -- the whisper reply also carries the links of your other characters
 }
 
 local db
@@ -98,8 +98,8 @@ end
 local function SplitTriggers(str)
     local list = {}
     for part in tostring(str or ""):gmatch("[^,]+") do
-        part = strtrim(part):lower()
-        if part ~= "" then list[#list + 1] = part end
+        local word = strtrim(part):lower()
+        if word ~= "" then list[#list + 1] = word end
     end
     return list
 end
@@ -123,11 +123,29 @@ local function LinkId(link, kind)
     return link and tonumber(link:match("|H" .. kind .. ":(%d+)"))
 end
 
+-- recipes live account-wide, one set per character, so any of your characters can answer for what the others craft
+local function RecipeStore()
+    if not DreamSuiteDB then return nil end
+    DreamSuiteDB.craftRecipes = DreamSuiteDB.craftRecipes or {}
+    return DreamSuiteDB.craftRecipes
+end
+local CharKey
+local function OwnRecipes()
+    local store = RecipeStore()
+    if not store then db.recipes = db.recipes or {}; return db.recipes end
+    local key = CharKey()
+    local rec = store[key]
+    if not rec then rec = { name = UnitName("player"), recipes = {} }; store[key] = rec end
+    rec.name = UnitName("player")
+    rec.recipes = rec.recipes or {}
+    return rec.recipes
+end
+
 -- remember what every visible recipe makes and needs (a filter only hides some: what was seen stays)
 local function CacheRecipes(prof)
-    db.recipes = db.recipes or {}
-    local list = db.recipes[prof]
-    if not list then list = {}; db.recipes[prof] = list end
+    local all = OwnRecipes()
+    local list = all[prof]
+    if not list then list = {}; all[prof] = list end
     for i = 1, (GetNumTradeSkills and GetNumTradeSkills() or 0) do
         local rname, kind = GetTradeSkillInfo(i)
         if rname and kind ~= "header" then
@@ -150,11 +168,25 @@ local function CacheRecipes(prof)
 end
 
 -- find a cached recipe by the item it makes or by its own (enchant) link
-local function FindRecipe(kind, id)
-    for prof, list in pairs(db.recipes or {}) do
+local function FindIn(recipes, kind, id)
+    for prof, list in pairs(recipes or {}) do
         for spell, rec in pairs(list) do
             if (kind == "enchant" and spell == id) or (kind == "item" and rec.it == id) then
                 return prof, rec, spell
+            end
+        end
+    end
+end
+-- this character first, then your others; the 4th value is the other character's name
+local function FindRecipe(kind, id)
+    local prof, rec, spell = FindIn(OwnRecipes(), kind, id)
+    if prof then return prof, rec, spell end
+    if db.shareAlts then
+        local store, me = RecipeStore(), CharKey()
+        for key, r in pairs(store or {}) do
+            if key ~= me then
+                prof, rec, spell = FindIn(r.recipes, kind, id)
+                if prof then return prof, rec, spell, r.name or key end
             end
         end
     end
@@ -205,7 +237,7 @@ end
 -- A whisper holds at most three item links (many links in one message look like spam to some servers,
 -- and the chat limit is 255 characters).
 local MAX_LINKS = 3
-local function MaterialLines(prof, rec, spell)
+local function MaterialLines(prof, rec, spell, owner)
     local parts, canMake, canWithAlts = {}, nil, nil
     for _, rg in ipairs(rec.r) do
         local id, need, name = rg[1], rg[2], rg[3]
@@ -222,7 +254,7 @@ local function MaterialLines(prof, rec, spell)
     local PRE = "[CraftLinker] "
     local made = rec.it and ItemLink(rec.it, rec.l, rec.n)
         or (spell and ("|cffffd000|Henchant:" .. spell .. "|h[" .. rec.n .. "]|h|r")) or rec.n
-    local lines = { PRE .. made .. " (" .. prof .. ") needs:" }
+    local lines = { PRE .. made .. " (" .. (owner and (owner .. "'s " .. prof) or prof) .. ") needs:" }
     local cur, links = PRE, 0
     for i, t in ipairs(parts) do
         local piece = t .. (i < #parts and "; " or "")
@@ -244,6 +276,39 @@ local function MaterialLines(prof, rec, spell)
     return lines
 end
 
+-- the links of every character of yours live in one account-wide list too, so any of them can hand out all of them.
+-- A trade-skill link carries its recipes inside it, so it still opens when that character is offline.
+CharKey = function()
+    return (UnitName("player") or "?") .. "-" .. (GetRealmName() or "")
+end
+
+local function SyncAccount()
+    if not (db and DreamSuiteDB) then return end
+    DreamSuiteDB.craftLinks = DreamSuiteDB.craftLinks or {}
+    local rec = DreamSuiteDB.craftLinks[CharKey()]
+    if not rec then rec = {}; DreamSuiteDB.craftLinks[CharKey()] = rec end
+    rec.name = UnitName("player")
+    rec.links = {}
+    for prof, link in pairs(db.links or {}) do rec.links[prof] = link end
+end
+
+-- other characters' links, sorted by character then profession: { { name = , links = { {prof, link}, ... } }, ... }
+local function AltLinks()
+    local out, me = {}, CharKey()
+    for key, rec in pairs((DreamSuiteDB and DreamSuiteDB.craftLinks) or {}) do
+        if key ~= me and rec.links then
+            local list = {}
+            for prof, link in pairs(rec.links) do list[#list + 1] = { prof, link } end
+            if #list > 0 then
+                table.sort(list, function(a, b) return a[1] < b[1] end)
+                out[#out + 1] = { name = rec.name or key, key = key, links = list }
+            end
+        end
+    end
+    table.sort(out, function(a, b) return a.name < b.name end)
+    return out
+end
+
 local function CacheCurrentTradeSkill()
     local name = GetTradeSkillLine and GetTradeSkillLine()
     if not (name and CRAFTING_PROFESSIONS[name] and IsViewingOwnTradeSkill()) then
@@ -263,6 +328,7 @@ local function CacheCurrentTradeSkill()
     if db.links[name] ~= link then
         db.links[name] = link
         cur.linkChanged = true
+        SyncAccount()
     end
     local _, rank = GetTradeSkillLine()
     rank = tonumber(rank) or 0
@@ -316,15 +382,15 @@ local function OnEvent(self, event, ...)
             local found
             for kind, id in message:gmatch("|H(%a+):(%d+)") do
                 if kind == "item" or kind == "enchant" then
-                    local prof, rec, spell = FindRecipe(kind, tonumber(id))
-                    if rec then found = { prof, rec, spell }; break end
+                    local prof, rec, spell, owner = FindRecipe(kind, tonumber(id))
+                    if rec then found = { prof, rec, spell, owner }; break end
                 end
             end
             if found then
                 local now = GetTime()
                 if not (lastMat[sender] and now - lastMat[sender] < 3) then
                     lastMat[sender] = now
-                    for _, line in ipairs(MaterialLines(found[1], found[2], found[3])) do
+                    for _, line in ipairs(MaterialLines(found[1], found[2], found[3], found[4])) do
                         SendChatMessage(line, "WHISPER", nil, sender)
                     end
                 end
@@ -353,6 +419,14 @@ local function OnEvent(self, event, ...)
                 any = true
             end
             SendChatMessage(link, "WHISPER", nil, sender)
+        end
+
+        if db.shareAlts then
+            for _, alt in ipairs(AltLinks()) do
+                SendChatMessage("[CraftLinker] " .. alt.name .. "'s crafting professions:", "WHISPER", nil, sender)
+                for _, pl in ipairs(alt.links) do SendChatMessage(pl[2], "WHISPER", nil, sender) end
+                any = true
+            end
         end
 
         if not any then
@@ -400,6 +474,7 @@ function M.OnSlash(msg)
         for profName in pairs(db.links) do
             if profName:lower() == target then
                 db.links[profName] = nil
+                SyncAccount()
                 removed = true
                 break
             end
@@ -410,7 +485,7 @@ function M.OnSlash(msg)
             Print("no cached link found matching that name.")
         end
     elseif args[1] == "clearall" then
-        db.links = {}; db.stats = {}; db.recipes = {}
+        db.links = {}; db.stats = {}; local st = RecipeStore(); if st then st[CharKey()] = nil end; SyncAccount()
         Print("cleared all cached links.")
     else
         Print("commands:")
@@ -446,6 +521,10 @@ M.options = function()
               v = NormalizeTriggers(v)
               if v then db.trigger = v end
           end },
+        { type = "bool", key = "shareAlts", label = "Include my other characters' links",
+          desc = "The reply also carries the crafting links of your other characters, labelled with their names, and item / recipe links are answered with the materials for what your other characters craft too (counts from InventoryPlus' Warehouse). A character is included once you have logged in on it with CraftLinker on and opened its profession windows. Off: only this character answers for itself.",
+          get = function() return db.shareAlts end,
+          set = function(v) db.shareAlts = v end },
         { type = "bool", key = "report", label = "Report changes when a crafting window closes",
           desc = "One chat line saying what was recorded: skill points gained and recipes added. Off: silent.",
           get = function() return db.report end,
@@ -468,15 +547,42 @@ M.options = function()
         { type = "text", text = "A link is cached each time you open one of your crafting professions. Links from other players' windows are never stored." },
         { type = "action", key = "clearall", label = "Clear all cached links", confirm = true,
           desc = "They are cached again as you open the windows.",
-          set = function() db.links = {}; db.stats = {}; db.recipes = {} end },
+          set = function() db.links = {}; db.stats = {}; local st = RecipeStore(); if st then st[CharKey()] = nil end; SyncAccount() end },
         { type = "text", text = function() return CachedList() end },
+        { type = "text", text = function()
+            local alts = AltLinks()
+            if #alts == 0 then return "No other characters recorded yet." end
+            local t = {}
+            for _, a in ipairs(alts) do
+                local p = {}
+                for _, pl in ipairs(a.links) do p[#p + 1] = pl[1] end
+                t[#t + 1] = a.name .. " (" .. table.concat(p, ", ") .. ")"
+            end
+            return "Other characters: " .. table.concat(t, "; ")
+        end },
+        { type = "action", key = "forgetalts", label = "Forget my other characters' links", confirm = true,
+          desc = "They are recorded again when you log in on those characters and open their windows.",
+          set = function()
+              local me = CharKey()
+              for key in pairs((DreamSuiteDB and DreamSuiteDB.craftLinks) or {}) do
+                  if key ~= me then DreamSuiteDB.craftLinks[key] = nil end
+              end
+              for key in pairs((DreamSuiteDB and DreamSuiteDB.craftRecipes) or {}) do
+                  if key ~= me then DreamSuiteDB.craftRecipes[key] = nil end
+              end
+          end },
     }
 end
 
 function M.OnEnable()
     db = DS.GetCharDB("CraftLinker", DEFAULTS)
     db.stats = db.stats or {}
-    db.recipes = db.recipes or {}
+    if db.recipes and next(db.recipes) and RecipeStore() then      -- recipes cached before this version move to the account list
+        local own = OwnRecipes()
+        for prof, list in pairs(db.recipes) do if not own[prof] then own[prof] = list end end
+    end
+    db.recipes = nil
+    SyncAccount()                                           -- links cached before this version join the account list
     if not frame then
         frame = CreateFrame("Frame")
         frame:SetScript("OnEvent", OnEvent)

@@ -99,7 +99,7 @@ BT.SORTMODES = {
 }
 
 local DEFAULTS = {
-    routing = true, sortAfter = false, sortMode = "quality", dimAlpha = 0.22,
+    routing = true, sortAfter = false, sortUntabbed = true, specialBags = true, sortMode = "quality", dimAlpha = 0.22,
     side = "LEFT", showPlus = true, anim = true, manualLayout = true, colAnchor = "blizzard", colGap = 36, colWidth = 0, tooltip = true,
     offsetX = 0, offsetY = 0,
     junkDelete = false, junkMax = 100, greyDelete = true, whiteDelete = false, whiteMax = 50, optOpen = "last", junkReport = true, junkLog = {}, debug = false,
@@ -234,6 +234,38 @@ function BT:IsUsableBag(bag)
     if bag == 0 then return true end
     local _, btype = GetContainerNumFreeSlots(bag)
     return btype == nil or btype == 0
+end
+
+-- specialised bags (herb, mining, inscription, gem, enchanting, engineering, leatherworking, quiver,
+-- ammo pouch, soul): the game reports their family as the second value of GetContainerNumFreeSlots.
+-- They only take items of that family, so tabs do not apply to them, but sorting and routing do.
+function BT:BagExists(bag)
+    local n = GetContainerNumSlots(bag)
+    return n and n > 0 or false
+end
+function BT:BagFamily(bag)
+    if bag == 0 or not self:BagExists(bag) then return 0 end
+    local _, btype = GetContainerNumFreeSlots(bag)
+    return btype or 0
+end
+function BT:IsSpecialBag(bag) return self:BagFamily(bag) ~= 0 end
+function BT:ItemFamily(link)
+    if not link or not GetItemFamily then return 0 end
+    return GetItemFamily(link) or 0
+end
+function BT:FitsBag(link, bag)
+    local fam = self:BagFamily(bag)
+    return fam == 0 or bit.band(self:ItemFamily(link), fam) ~= 0
+end
+-- a specialised bag in `domain` that takes this item and has room (the item's own bag excluded)
+function BT:SpecialHome(link, domain, srcBag)
+    if self:ItemFamily(link) == 0 then return end
+    for _, b in ipairs(self:DomainBags(domain)) do
+        if b ~= srcBag and self:IsSpecialBag(b) and self:FitsBag(link, b) then
+            local s = self:FreeSlot(b)
+            if s then return b, s end
+        end
+    end
 end
 
 -- ============================================================ tab data
@@ -502,8 +534,13 @@ function BT:PlanEvict(bag, cat)
 end
 
 -- where should this item go? (nil = leave it)
-function BT:PlanFor(bag, cat)
+function BT:PlanFor(bag, cat, link)
     local domain = self:Domain(bag)
+    if self:IsSpecialBag(bag) then return end                  -- already in a profession / ammo bag: it belongs there
+    if link and self.db.specialBags then
+        local b, s = self:SpecialHome(link, domain, bag)
+        if b then return b, s end                              -- herbs go to the herb bag, scrolls to the scribe's bag...
+    end
     if #self:Owners(cat, domain) > 0 and not self:IsHome(cat, bag) then
         local b, s = self:PlanRoute(bag, cat)
         if b then return b, s end
@@ -885,7 +922,7 @@ end
 
 function BT:SortBag(bag, pass)
     pass = pass or 1
-    if not self:IsUsableBag(bag) then return end
+    if not self:BagExists(bag) then return end
     -- partial stacks first: sorting leaves one stack per item, then the order is planned on what is left
     if self:QueueStacks(bag) > 0 then
         self:After(function() self:SortBag(bag, pass) end)
@@ -1025,17 +1062,19 @@ function BT:RouteAll(domain)
         for ss = 1, (GetContainerNumSlots(sb) or 0) do
             local link = GetContainerItemLink(sb, ss)
             if link and not self.reserved[sb .. ":" .. ss] and not self:IsIgnored(link) then
-                local db, ds = self:PlanFor(sb, self:Classify(link, sb, ss))
+                local db, ds = self:PlanFor(sb, self:Classify(link, sb, ss), link)
                 if db then self.reserved[sb .. ":" .. ss] = true; self:QueueMove(sb, ss, db, ds) end
             end
         end
     end
 end
 
+-- tabbed bags always; bags without tabs (and the profession bags) too unless switched off, so
+-- sorting works with no tabs set up at all
 function BT:SortTabbed(domain)
     for _, bag in ipairs(self:DomainBags(domain)) do
         local tabs = self.chardb.bags[bag]
-        if tabs and #tabs > 0 then self:SortBag(bag) end
+        if (tabs and #tabs > 0) or (self.db.sortUntabbed and self:BagExists(bag)) then self:SortBag(bag) end
     end
 end
 
@@ -1122,7 +1161,7 @@ function BT:ProcessArrivals()
                 end
             end
             if not handled then
-                local dbag, dslot = self:PlanFor(a.bag, cat)
+                local dbag, dslot = self:PlanFor(a.bag, cat, link)
                 if dbag then
                     self:Debug("%s -> %s: bag %d to bag %d", link, cat, a.bag, dbag)
                     self:QueueMove(a.bag, a.slot, dbag, dslot)

@@ -12,7 +12,7 @@ local DS = DreamSuite
 local UI = DS.UI
 
 local W, H = 580, 440
-local BOX_W, BOX_H = 520, 150
+local BOX_W, BOX_H = 520, 160
 local ROUND = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
 local PIE = "Interface\\AddOns\\DreamSuite\\Modules\\GCDDot\\media\\piewheel.tga"
 local WHITE = "Interface\\Buttons\\WHITE8X8"
@@ -66,6 +66,11 @@ local INFO = {
         "Tabs on the side of your bags hold one kind of item each. Drag a tab onto another to merge them.",
         "New loot is sent to the right bag, bags sort themselves, loose stacks are merged.",
         "A Warehouse shows what all your characters carry.",
+    },
+    SimpleAlerts = {
+        "Your class's spells, talent procs, debuffs and cooldowns are a list of icons in the settings: drag them into groups, and each group is a row of icons you can move.",
+        "Right click an icon to choose when it shows (say Maelstrom Weapon only at 5 stacks), a flash or glow, whether it has a clock swipe, and a sound.",
+        "Groups and settings are saved in your profile.",
     },
     DreamScore = {
         "Every item gets a score for your class and spec: its stats, valued by what that spec needs.",
@@ -408,6 +413,27 @@ D.InventoryPlus = function(box)
     Text(box, "Each tab holds one kind of item. Loot lands in its bag, sorting keeps each bag in order.", 14, 4, 500, "GameFontDisableSmall")
 end
 
+D.SimpleAlerts = function(box)
+    -- icons as the tracker draws them: a missing shield lit, a proc with its stacks, a cooldown recharging, a debuff with its time
+    local specs = {
+        { "Spell_Nature_LightningShield", "", "", true,  1.0, "Lightning Shield is missing: lit" },
+        { "Spell_Shaman_MaelstromWeapon", "5", "", true, 1.0, "Maelstrom Weapon at 5: lit, instant spell ready" },
+        { "Spell_Nature_Bloodlust",       "", "23", false, 0.5, "Bloodlust recharging" },
+        { "Spell_Fire_FlameShock",        "", "12", false, 1.0, "Flame Shock on the target" },
+        { "Spell_Nature_WispHeal",        "", "", false, 0.35, "Earth Shield not up: dimmed" },
+    }
+    for i, sp in ipairs(specs) do
+        local x = 24 + (i - 1) * 96
+        Solid(box, x - 1, 29, 50, 50, 0, 0, 0, 0.9)
+        local ic = Icon(box, sp[1], x, 30, 48); ic:SetAlpha(sp[5])
+        if sp[4] then Border(box, x - 2, 28, 52, 52, 1, 0.82, 0.1, 1) end
+        if sp[2] ~= "" then Text(box, sp[2], x, 62, 46, "NumberFontNormal", 1, 1, 1, "RIGHT") end
+        if sp[3] ~= "" then Text(box, sp[3], x, 47, 48, "GameFontHighlightLarge", 1, 1, 1, "CENTER") end
+        Text(box, sp[6], x - 8, 88, 82, "GameFontDisableSmall", 0.8, 0.8, 0.8, "CENTER")
+    end
+    Text(box, "Left click an icon in the picker to pick it, right click to change how it behaves.", 14, 4, 500, "GameFontDisableSmall")
+end
+
 D.DreamScore = function(box)
     local function Tip(x, title, tr, tg, tb, lines, last)
         -- the text lives on the panel itself: text on the page behind a panel is drawn under its backdrop and looks dim
@@ -423,7 +449,7 @@ D.DreamScore = function(box)
     Tip(274, "Tunic of Brute Force", 0.78, 0.45, 1,
         { "+80 Strength", "+70 Stamina", "+60 Hit Rating", "+40 Crit Rating" },
         "|cffffc800DreamScore:|r |cffaaaaaa(Restoration)|r 4  |cffff4040-99%|r")
-    Text(box, "Same item level, very different value for a healer.", 14, 142, 500, "GameFontHighlightSmall", 0.8, 0.8, 0.8)
+    Text(box, "Same item level, very different value for a healer.", 14, 138, 500, "GameFontHighlightSmall", 0.8, 0.8, 0.8)
 end
 
 ------------------------------------------------------------
@@ -553,8 +579,11 @@ local function Build()
         inner:SetPoint("TOPLEFT", 2, -2); inner:SetPoint("BOTTOMRIGHT", -2, 2)
         if D[m.id] then D[m.id](inner) end
         local info = INFO[m.id] or {}
+        local prev
         for i, line in ipairs(info) do
-            Text(p, "|cffffc800-|r  " .. line, 0, 212 + (i - 1) * 30, 520, "GameFontHighlightSmall")
+            local fs = Text(p, "|cffffc800-|r  " .. line, 0, 222, 520, "GameFontHighlightSmall")
+            if prev then fs:ClearAllPoints(); fs:SetPoint("TOPLEFT", prev, "BOTTOMLEFT", 0, -7) end
+            prev = fs
         end
         p.Refresh = function() p.state:SetText(StateText(m)) end
         pages[#pages + 1] = p

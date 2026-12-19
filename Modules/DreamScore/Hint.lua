@@ -177,8 +177,10 @@ function U:UpdateTotal(force)
         holder:SetAllPoints(PaperDollFrame or CharacterFrame)
         holder:SetFrameLevel((PaperDollFrame or CharacterFrame):GetFrameLevel() + 12)
         totalFs = holder:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-        if CharacterRangedSlot then
-            -- centred in the free space: from the last weapon slot to the right edge of the slot column, level with the weapons
+        if CharacterModelFrame then
+            -- bottom of the model view, centred, just above the stats / weapon row
+            totalFs:SetPoint("BOTTOM", CharacterModelFrame, "BOTTOM", 0, 6)
+        elseif CharacterRangedSlot then
             totalFs:SetPoint("LEFT", CharacterRangedSlot, "RIGHT", 4, 0)
             totalFs:SetPoint("RIGHT", CharacterTrinket1Slot, "RIGHT", 4, 0)
             totalFs:SetPoint("TOP", CharacterRangedSlot, "TOP", 0, -12)

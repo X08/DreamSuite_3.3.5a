@@ -718,10 +718,10 @@ end
 --------------------------------------------------------------------------
 
 frame:SetScript("OnDragStart", function(self)
-	if not db.locked then self:StartMoving() end
+	if not db.locked then DS.Snap.Begin(self, "CENTER") end      -- the suite's snap grid; Alt moves freely
 end)
 frame:SetScript("OnDragStop", function(self)
-	self:StopMovingOrSizing()
+	DS.Snap.End(self)
 	local point, _, relPoint, x, y = self:GetPoint()
 	db.point, db.relPoint, db.x, db.y = point, relPoint, x, y
 end)
@@ -1301,6 +1301,7 @@ M.options = function()
 		  desc = "Untick to show a border and drag the orb where you want it.",
 		  get = function() return db and db.locked end,
 		  set = function(v) SetLocked(v) end },
+		DS.Snap.Option(),
 		{ type = "bool", key = "adaptive", label = "Adaptive Tracking (Damage/Healing)",
 		  desc = "Three damage spells (or three healing spells) in a row and the orb follows what you cast. Spec and form only set the starting mode.",
 		  get = function() return db and db.adaptive end,
@@ -1386,7 +1387,7 @@ function M.OnDisable()
 	if api then api.Unregister(FADEOUT_KEY) end
 	panel:Hide()
 	leadPanel:Hide()
-	frame:StopMovingOrSizing()
+	DS.Snap.End(frame)
 	frame:Hide()
 	CloseDropDownMenus()
 	isMouseOver = false

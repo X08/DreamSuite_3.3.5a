@@ -6,7 +6,7 @@
 DreamSuite = DreamSuite or {}
 local DS = DreamSuite
 
-DS.VERSION  = "0.11.41.45"
+DS.VERSION  = "0.11.56.58"
 DS.PREFIX   = "DREAMSUITE"
 DS.ICONS    = "Interface\\AddOns\\DreamSuite\\Icons\\"
 DS.REPO     = "https://github.com/X08/DreamSuite_3.3.5a"
@@ -35,7 +35,7 @@ local DEFAULTS = {
 }
 
 -- per-character data (a module that keeps things per character, like CraftLinker's cached links)
-local CHAR_DEFAULTS = { data = {} }   -- plus `profile`: which profile this character uses
+local CHAR_DEFAULTS = { data = {}, wizardSeen = false }   -- plus `profile`: which profile this character uses
 
 local function CopyDefaults(src, dst)
     for k, v in pairs(src) do
@@ -159,7 +159,7 @@ end
 --
 -- The settings live in DreamSuiteDB (module data + which modules are enabled). A profile is a saved
 -- copy of them, kept in DreamSuiteDB.profiles under a name; every character starts with a profile
--- of its own, named "Name-Realm". A character *uses* one profile (DreamSuiteCharDB.profile), and
+-- of its own, named "Name-Realm" (new characters start with every module off). A character *uses* one profile (DreamSuiteCharDB.profile), and
 -- DreamSuiteDB.live says which profile the live settings belong to. Edits go to the profile in use:
 -- they are written back when the profile is left and at logout. Using another profile reloads the UI.
 ------------------------------------------------------------
@@ -213,7 +213,16 @@ function DS.SyncProfile()
     if DreamSuiteDB.live ~= want then
         DS.SaveLive()
         local snap = DreamSuiteDB.profiles[want]
-        if snap then ApplySnapshot(snap) else DreamSuiteDB.profiles[want] = Snapshot() end   -- a new character starts from what is live
+        if snap then
+            ApplySnapshot(snap)
+        else
+            -- a new character starts empty: every module off (opt-in), the modules' own defaults, and the setup wizard
+            local blank = { enabled = {}, data = {} }
+            for _, m in ipairs(DS.modules) do blank.enabled[m.id] = false end
+            ApplySnapshot(blank)
+            DreamSuiteDB.profiles[want] = Snapshot()
+            DS.blankProfile = true
+        end
         DreamSuiteDB.live = want
     end
     if not DreamSuiteDB.profiles[want] then DreamSuiteDB.profiles[want] = Snapshot() end
@@ -488,7 +497,12 @@ ev:SetScript("OnEvent", function(self, event, a1, a2, a3, a4)
         end
         DS.CreateMinimapButton()
         if DS.RefreshAll then DS.RefreshAll() end
-        if DS.fresh and not DreamSuiteDB.wizardDone and DS.ShowWizard then DS.After(3, DS.ShowWizard) end
+        -- the setup wizard: a fresh install, and every brand new character (level 1, never seen here)
+        if not DreamSuiteCharDB.wizardSeen then
+            DreamSuiteCharDB.wizardSeen = true
+            local newChar = (UnitLevel("player") or 0) <= 1
+            if ((DS.fresh and not DreamSuiteDB.wizardDone) or newChar or DS.blankProfile) and DS.ShowWizard then DS.After(3, DS.ShowWizard) end
+        end
     elseif event == "PLAYER_REGEN_ENABLED" then
         for id, want in pairs(DS.pending) do
             local m = DS.byId[id]

@@ -511,11 +511,11 @@ local function Build()
     -- dragging
     frame:SetScript("OnDragStart", function(self)
         if not db.locked then
-            self:StartMoving()
+            DS.Snap.Begin(self, "CENTER")       -- jumps to the suite's snap grid (hold Alt to move freely)
         end
     end)
     frame:SetScript("OnDragStop", function(self)
-        self:StopMovingOrSizing()
+        DS.Snap.End(self)
         local point, _, relPoint, x, y = self:GetPoint()
         db.point, db.relPoint, db.x, db.y = point, relPoint, x, y
     end)
@@ -650,6 +650,7 @@ M.options = function()
           desc = "Untick to drag the dot where you want it; the mouse wheel resizes it.",
           get = function() return db.locked end,
           set = function(v) SetLocked(v) end },
+        DS.Snap.Option(),
         { type = "slider", key = "size", label = "Dot size", min = 4, max = 64, step = 1, live = true,
           fmt = function(v) return v .. " px" end,
           get = function() return db.size end,
@@ -689,7 +690,9 @@ end
 --------------------------------------------------------------------------
 
 function M.OnEnable()
+    local firstRun = DreamSuiteDB.data == nil or DreamSuiteDB.data.GCDDot == nil
     db = DS.GetDB("GCDDot", defaults)
+    if firstRun then db.locked = false end      -- first start: unlocked, so the dot can be found and moved (it is invisible with FadeOut otherwise)
     if not frame then Build() end
 
     ApplyPosition()
@@ -717,6 +720,7 @@ function M.OnEnable()
     swingWatcher:RegisterEvent("PLAYER_REGEN_ENABLED") -- leaving combat: reset for next time
     elapsedAccum, combatPollAccum = 0, 0
     poller:SetScript("OnUpdate", OnPoll)
+    if firstRun then DS.Print("GCDDot: first start, the dot is unlocked so you can find it. Drag it where you want it, then lock it in its settings (/ds).") end
 end
 
 function M.OnDisable()

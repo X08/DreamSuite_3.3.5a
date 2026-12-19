@@ -22,7 +22,7 @@ M.api = DSC
 -- weights are relative to 1 point of spell power; keys are GetItemStats keys. The data lives in Specs.lua
 -- (DS.DreamScoreSpecs[CLASS][talent tree number] = { name, source, w = { [stat] = weight } }).
 DSC.SPECS = DS.DreamScoreSpecs or {}
-DSC.HARDCORE_MIN = 0.2        -- Hardcore: the least a point of stamina is worth, for specs that hardly value it
+DSC.HARDCORE_MIN = 0.6        -- Hardcore: the least a point of stamina is worth, for specs that hardly value it
 DSC.FULL_POINTS = 31          -- talent points in one tree that count as fully committed to that spec
 
 local STAT_NAME = {
@@ -195,6 +195,8 @@ local NAME_KEY = {
     ["parry rating"] = { "ITEM_MOD_PARRY_RATING_SHORT" }, ["block rating"] = { "ITEM_MOD_BLOCK_RATING_SHORT" },
     ["block value"] = { "ITEM_MOD_BLOCK_VALUE_SHORT" }, armor = { "RESISTANCE0_NAME" },
     ["mana per 5 sec"] = { "ITEM_MOD_MANA_REGENERATION_SHORT" },
+    ["resilience rating"] = { "ITEM_MOD_RESILIENCE_RATING_SHORT" }, ["spell penetration"] = { "ITEM_MOD_SPELL_PENETRATION_SHORT" },
+    ["health per 5 sec"] = { "ITEM_MOD_HEALTH_REGENERATION_SHORT" },
     ["all stats"] = ALL_STATS,
 }
 for _, key in ipairs({ "ITEM_MOD_INTELLECT_SHORT", "ITEM_MOD_SPIRIT_SHORT", "ITEM_MOD_STRENGTH_SHORT", "ITEM_MOD_AGILITY_SHORT",
@@ -248,9 +250,37 @@ function DSC:SocketBonus(link)
 end
 
 DSC.NAME_KEY = NAME_KEY
+-- older items (vanilla and Burning Crusade) carry the split stat types: hit, crit and haste for melee,
+-- ranged or spell separately, and healing / damage done instead of spell power. They are folded into
+-- the stats the weights are written for, otherwise they count for nothing.
+local STAT_ALIAS = {
+    ITEM_MOD_HIT_MELEE_RATING_SHORT = "ITEM_MOD_HIT_RATING_SHORT", ITEM_MOD_HIT_RANGED_RATING_SHORT = "ITEM_MOD_HIT_RATING_SHORT",
+    ITEM_MOD_HIT_SPELL_RATING_SHORT = "ITEM_MOD_HIT_RATING_SHORT",
+    ITEM_MOD_CRIT_MELEE_RATING_SHORT = "ITEM_MOD_CRIT_RATING_SHORT", ITEM_MOD_CRIT_RANGED_RATING_SHORT = "ITEM_MOD_CRIT_RATING_SHORT",
+    ITEM_MOD_CRIT_SPELL_RATING_SHORT = "ITEM_MOD_CRIT_RATING_SHORT",
+    ITEM_MOD_HASTE_MELEE_RATING_SHORT = "ITEM_MOD_HASTE_RATING_SHORT", ITEM_MOD_HASTE_RANGED_RATING_SHORT = "ITEM_MOD_HASTE_RATING_SHORT",
+    ITEM_MOD_HASTE_SPELL_RATING_SHORT = "ITEM_MOD_HASTE_RATING_SHORT",
+    ITEM_MOD_SPELL_DAMAGE_DONE_SHORT = "ITEM_MOD_SPELL_POWER_SHORT", ITEM_MOD_SPELL_HEALING_DONE_SHORT = "ITEM_MOD_SPELL_POWER_SHORT",
+    ITEM_MOD_MELEE_ATTACK_POWER_SHORT = "ITEM_MOD_ATTACK_POWER_SHORT",
+    ITEM_MOD_HEALING_POWER_SHORT = "ITEM_MOD_SPELL_POWER_SHORT",
+    ITEM_MOD_DEFENSE_RATING_SHORT = "ITEM_MOD_DEFENSE_SKILL_RATING_SHORT",
+}
+DSC.STAT_ALIAS = STAT_ALIAS
+
+-- minor stats the spec weights do not list: they still count a little (relative to 1 spell power) instead of nothing.
+-- A weight written in the spec always wins.
+DSC.MINOR = {
+    ITEM_MOD_RESILIENCE_RATING_SHORT = 0.15, ITEM_MOD_SPELL_PENETRATION_SHORT = 0.1,
+    ITEM_MOD_HEALTH_REGENERATION_SHORT = 0.05, ITEM_MOD_MANA_REGENERATION_SHORT = 0.1,
+    ITEM_MOD_HEALTH_SHORT = 0.02, ITEM_MOD_MANA_SHORT = 0.01,
+}
+
 local function AddStats(into, from)
     for k, v in pairs(from) do
-        if type(k) == "string" and not k:find("^EMPTY_SOCKET_") and type(v) == "number" then into[k] = (into[k] or 0) + v end
+        if type(k) == "string" and not k:find("^EMPTY_SOCKET_") and type(v) == "number" then
+            local key = STAT_ALIAS[k] or k
+            into[key] = (into[key] or 0) + v
+        end
     end
 end
 
@@ -534,6 +564,10 @@ function DSC:BaseScore(link)
         local v = stats[key]
         if v then total = total + v * w end
     end
+    for key, mw in pairs(DSC.MINOR) do
+        local v = stats[key]
+        if v and spec.w[key] == nil then total = total + v * mw end
+    end
     if bonusKey and spec.w[bonusKey] then total = total + bonusVal * spec.w[bonusKey] end
     total = total + empty * (DB().socketValue or 0)
     if complete then                                     -- a gem that is not cached yet must not freeze a low score
@@ -680,7 +714,7 @@ function DSC:AuditItem(link)
     if not stats then return nil end
     local counted, unweighted = {}, {}
     for k, v in pairs(stats) do
-        local w = spec and spec.w[k]
+        local w = spec and (spec.w[k] or DSC.MINOR[k])
         local txt = string.format("%s %s", math.floor(v * 10 + 0.5) / 10, DSC.StatName(k))
         if w and w > 0 then counted[#counted + 1] = txt else unweighted[#unweighted + 1] = txt end
     end
@@ -734,18 +768,23 @@ local function Hook()
 end
 
 -- ============================================================ hardcore detection
--- ChromieCraft documents no buff for its Hardcore challenge, so this matches any buff with "hardcore" in its name.
--- It asks once per character; /dscore hardcore asks again.
+-- ChromieCraft's Hardcore challenge gives the buff "Hardcore Challenger" (only obtainable at level 1).
+-- Asked once per character, the first time the buff is seen: that is at level 1 for a new Hardcore character,
+-- or the first login with the addon on an existing one. /dscore hardcore asks again.
 local function HardcoreAura()
     for i = 1, 40 do
         local name = UnitBuff("player", i)
         if not name then return nil end
-        if strfind(strlower(name), "hardcore", 1, true) then return name end
+        if strlower(name) == "hardcore challenger" then return name end
     end
 end
 DSC.HardcoreAura = HardcoreAura
 
 local hcFrame
+-- the popup fades in and out like the hub window
+function DSC.CloseHardcore()
+    if hcFrame and hcFrame:IsShown() then DS.UI.Fade(hcFrame, hcFrame:GetAlpha(), 0, 0.18) end
+end
 function DSC:AskHardcore(auraName)
     if not hcFrame then
         local f = CreateFrame("Frame", "DreamScoreHardcoreFrame", UIParent)
@@ -771,31 +810,30 @@ function DSC:AskHardcore(auraName)
         ok:SetSize(120, 22); ok:SetPoint("BOTTOMLEFT", 24, 18); ok:SetText("Use Hardcore")
         ok:SetScript("OnClick", function()
             DB().hardcore = true; DB().hardcoreMult = f.slider.value or 2
-            f:Hide(); DSC:Detect(); DSC:ClearCache()
+            DSC.CloseHardcore(); DSC:Detect(); DSC:ClearCache()
             if DSC.Hint then DSC.Hint:Kick(); DSC.Hint:UpdateTotal() end
         end)
         local no = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
         no:SetSize(120, 22); no:SetPoint("BOTTOMRIGHT", -24, 18); no:SetText("Not now")
-        no:SetScript("OnClick", function() f:Hide() end)
+        no:SetScript("OnClick", function() DSC.CloseHardcore() end)
         tinsert(UISpecialFrames, "DreamScoreHardcoreFrame")
         hcFrame = f
     end
     hcFrame.text:SetText(auraName and ("You have the buff \"" .. auraName .. "\". Count stamina higher in scores? (Surviving matters on a Hardcore run.)")
         or "Count stamina higher in your scores? (Surviving matters on a Hardcore run.)")
     hcFrame.slider:SetValue(DB().hardcoreMult or 2)
-    hcFrame:Show()
+    DS.UI.Fade(hcFrame, 0, 1, 0.18)
 end
 
 -- once per character, when the buff is seen and Hardcore scoring is still off
 function DSC:CheckHardcore()
     if DB().hardcore or InCombatLockdown() then return end
-    local d = DB()
-    d.hcAsked = d.hcAsked or {}
-    local key = (UnitName("player") or "?") .. "-" .. (GetRealmName() or "?")
-    if d.hcAsked[key] then return end
+    -- asked once per character, whatever the answer; kept in the character's own data so loading
+    -- another profile never brings the question back
+    if DreamSuiteCharDB.hcAsked then return end
     local aura = HardcoreAura()
     if aura then
-        d.hcAsked[key] = true
+        DreamSuiteCharDB.hcAsked = true
         self:AskHardcore(aura)
     end
 end
@@ -896,7 +934,7 @@ M.options = function()
 
         { type = "tab", label = "Scoring" },
         { type = "bool", key = "hardcore", label = "Hardcore: stamina counts more",
-          desc = "Surviving matters as well as damage. With this on, stamina is worth the chosen multiple of what the spec gives it (at least 0.20 where a spec hardly values it).",
+          desc = "Surviving matters as well as damage. With this on, stamina is worth the chosen multiple of what the spec gives it (at least 0.60 where a spec hardly values it).",
           get = function() return DB().hardcore end,
           set = function(v) DB().hardcore = v and true or false; DSC:Detect(); DSC:ClearCache(); Kick() end },
         { type = "slider", key = "hardcoreMult", label = "Hardcore stamina multiplier", min = 1, max = 4, step = 0.5,

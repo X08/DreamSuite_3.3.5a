@@ -24,6 +24,7 @@ Copy the `DreamSuite` folder to `Interface\AddOns\`. If you still have the old s
 | RarityBorders | Quality-colored borders on bag / bank / character items, optional sparkles, comet trail and holographic shimmer, red tint on unusable items. Works with Bagnon and ElvUI | `/rb` |
 | InventoryPlus | Category tabs on your bags: hover to highlight a type, route loot to the right bag, sort, auto-delete cheap grey (and optionally white) loot, ignore list, and a Warehouse of what every character carries. Switched on/off after combat | `/ip` |
 | DreamScore | Rates every item for your class and spec (stats valued by the spec's stat priority) and shows on the tooltip how it compares with what you wear. Every class and spec; weights blend from the average of all specs to your main spec as you spend talent points | `/dscore` |
+| SimpleAlerts | Drag the spells, talent procs, debuffs and cooldowns of your class into groups; each icon has its own rules (when shown, from how many stacks, flash or glow, swipe, sound), and the groups live in your profile | `/sa` |
 | OrbMeter | Orb with your damage / healing per second, a threat ring, hover and raid-lead panels, reports. Registers with FadeOut when both are on | `/om` |
 
 ## The window
@@ -63,6 +64,7 @@ DreamSuite/
     RarityBorders/ RarityBorders.lua
     InventoryPlus/ Core.lua  Tabs.lua  Warehouse.lua  Upgrades.lua  Options.lua
     DreamScore/   DreamScore.lua
+    SimpleAlerts/ Spells.lua  SimpleAlerts.lua
 ```
 
 ## Adding a module

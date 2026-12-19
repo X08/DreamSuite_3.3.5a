@@ -9,8 +9,8 @@ local DS = DreamSuite
 local C = DS.C
 
 local WIN_W, WIN_H = 800, 550
-local ROW_W, ROW_H = WIN_W - 52, 46
-local LIST_TOP = 78
+local ROW_W, ROW_H = WIN_W - 52, 43
+local LIST_TOP = 72
 local FADE_TIME = 0.15
 
 local main, home, detail, links, menuFrame, notice
@@ -663,14 +663,14 @@ local function BuildCell(i, m)
     cell.badge:Hide()
 
     cell.title = cell:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    cell.title:SetPoint("TOPLEFT", cell, "TOPLEFT", 56, -6)
+    cell.title:SetPoint("TOPLEFT", cell, "TOPLEFT", 56, -4)
     cell.title:SetWidth(240)
     cell.title:SetJustifyH("LEFT")
     cell.title:SetText(m.title)
 
     cell.desc = cell:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    cell.desc:SetPoint("TOPLEFT", cell.title, "BOTTOMLEFT", 0, -2)
-    cell.desc:SetWidth(350); cell.desc:SetHeight(24)
+    cell.desc:SetPoint("TOPLEFT", cell.title, "BOTTOMLEFT", 0, -1)
+    cell.desc:SetWidth(350); cell.desc:SetHeight(22)
     cell.desc:SetJustifyH("LEFT"); cell.desc:SetJustifyV("TOP")
     cell.desc:SetText(m.desc or "")
 
@@ -939,6 +939,8 @@ function DS.Close()
     escProxy:Hide()
     DS.UI.Fade(main, main:GetAlpha(), 0, WINDOW_FADE, function() closing = false end)
 end
+
+function DS.IsOpen() return main ~= nil and main:IsShown() and not closing end
 
 function DS.Toggle()
     if not main then BuildMain() end

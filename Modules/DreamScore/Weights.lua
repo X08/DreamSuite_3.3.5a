@@ -138,6 +138,16 @@ function W:NewView(parent, width)
         end
         v.src:SetText(table.concat(Sources(cols), "\n"))
     end
+    -- opening the tab shows your own class (W:Show(class) asks for another one on purpose)
+    local function OwnClass()
+        local _, mine = UnitClass("player")
+        for i, c in ipairs(CLASSES) do if c == mine then classIdx = i end end
+    end
+    OwnClass()
+    v:SetScript("OnShow", function()
+        if W.forceClass then W.forceClass = nil else OwnClass() end
+        v:Refresh()
+    end)
     v:Refresh()
     return v
 end
@@ -166,6 +176,7 @@ function W:Show(class)
         window.view:SetPoint("TOPLEFT", 16, -40)
     end
     if class then
+        W.forceClass = true
         for i, c in ipairs(CLASSES) do if c == class then classIdx = i end end
     else
         local _, mine = UnitClass("player")
@@ -173,6 +184,7 @@ function W:Show(class)
     end
     window.view:Refresh()
     window:Show()
+    W.forceClass = nil
 end
 
 function W:Hide() if window then window:Hide() end end

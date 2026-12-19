@@ -264,6 +264,10 @@ local function BuildOrganizePage(page)
         function() return db.routing end, function(v) db.routing = v end))
     add(Check(page, 0, -24, "Re-sort a bag after items moved in",
         function() return db.sortAfter end, function(v) db.sortAfter = v end))
+    add(Check(page, 0, -120, "Sort bags that have no tabs too",
+        function() return db.sortUntabbed end, function(v) db.sortUntabbed = v end))
+    add(Check(page, 300, -120, "Fill profession bags first",
+        function() return db.specialBags end, function(v) db.specialBags = v end))
     add(Check(page, 0, -48, "Show the + tab on every bag",
         function() return db.showPlus end, function(v) db.showPlus = v; BT:RefreshTabs() end))
     add(Check(page, 0, -72, "Fade tabs in when a bag opens",
@@ -319,7 +323,7 @@ local function BuildOrganizePage(page)
     add(Check(page, 230, -240, "Follow the server's speed",
         function() return db.opAuto end, function(v) db.opAuto = v; speedText(db.opDelay or 0.3) end))
 
-    local b2 = Button(page, "Sort tabbed bags", 120, 24)
+    local b2 = Button(page, "Sort bags", 120, 24)
     b2:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", 0, 4)
     local b1 = Button(page, "Organize all now", 130, 24)
     b1:SetPoint("RIGHT", b2, "LEFT", -6, 0)

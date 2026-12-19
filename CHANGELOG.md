@@ -11,6 +11,75 @@
 
 Numbers don't roll over at 9 (`0.4.3.106` is fine). Every change below is tallied here; the files themselves carry no change notes.
 
+## 0.11.56.58 (2026-12-14 12:28)
+- c: CraftLinker: the materials answer (someone whispers an item or recipe link) now also covers what your other characters craft, named after them, with counts from this character and the Warehouse. Recipes are now kept account-wide (earlier ones move over by themselves); follows the "Include my other characters' links" option
+
+## 0.11.55.57 (2026-12-14 06:33)
+- c: CraftLinker: the whisper reply ("craft" or your own trigger words) now also sends the stored links of your other characters, each under its own name. Characters are recorded when you log in on them with CraftLinker on (links cached earlier are picked up then) and kept account-wide. Option "Include my other characters' links" (on by default), the Cache tab lists them and can forget them
+
+## 0.11.54.56 (2026-12-12 22:01)
+- c: DreamScore: the total in the character window sits at the bottom of the model view, centred, above the stats
+- d: SimpleAlerts: target effects from talent procs are now in the list: Frostbite (Frost mage), Entrapment (Survival hunter) and Improved Hamstring (Arms warrior). /sa audit lists any that the game does not know under that id
+
+## 0.11.53.55 (2026-12-12 21:51)
+- c: Snap grid for everything you drag: SimpleAlerts groups, the orb and the GCD dot jump to a grid (Off, 5, 10, 20 or 40 px) with faint lines shown while you drag; hold Alt to move freely. One "Snap to grid" setting for the whole suite, in each module's options, and a "Snap grid" button in the SimpleAlerts group layout dialog (the grid stays visible while it is open, and groups can be dragged there even when locked)
+- c: InventoryPlus: profession bags (herbalism, inscription, mining, enchanting, gem, engineering, leather, soul, quivers and ammo pouches) are now understood. "Sort bags" sorts them, and loot and Sort All fill a matching profession bag first (option "Fill profession bags first"); items already in a profession bag are never moved out into a tab bag
+- c: InventoryPlus: bags without tabs are sorted too (option "Sort bags that have no tabs too", on by default)
+- d: DreamScore: minor and secondary stats now count. Split hit / crit / haste ratings, spell damage and healing done, melee attack power and defense rating are folded into the stats the weights use; resilience, spell penetration, mana and health regeneration, and bonus health and mana get small default values when a spec gives them no weight. /dscore audit shows what is read
+
+## 0.11.50.54 (2026-11-27 17:51)
+- c: SimpleAlerts: border options in the Display tab: None (just the picture, the default), Thin line, Metal, or By kind (a fine line coloured for buffs, debuffs and cooldowns)
+- d: SimpleAlerts: "Follow my talent tree" no longer hides spells you have learned. Corruption and Immolate were filed under one tree each and so missing for the other warlock specs (Curse of the Elements was filed as any spec). Talent procs of other trees still follow the tree
+
+## 0.11.49.53 (2026-11-27 13:50)
+- c: SimpleAlerts: while the group layout dialog is open, icons that are hidden by their own rules (not enough stacks, not active, another talent tree) show as blue see-through copies of themselves, so the spacing and rows can be set up. Groups set to "only in combat" show as well
+- d: SimpleAlerts: icon border is now a thin metallic edge (the game's tooltip-style frame, not tinted) instead of the debuff overlay
+
+## 0.11.48.52 (2026-11-27 13:37)
+- c: SimpleAlerts: the group layout dialog fades in and out like the hub; the hub closes while it is open and comes back on the alerts setup when the dialog is closed
+- c: DreamScore: the Hardcore question fades in and out like the hub
+- c: DreamScore: the Specs tab opens on your own class every time
+- d: SimpleAlerts: icons use the game's own buff / debuff border (silver, red for debuffs) instead of a black plate around the icon
+
+## 0.11.47.51 (2026-11-27 13:28)
+- d: DreamScore: Hardcore stamina counts at least 0.60 per point (was 0.20) for specs that hardly value it
+- d: DreamScore: the Hardcore question is asked once per character, when the Hardcore Challenger buff is detected; whatever the answer (or closing it), it is not asked again. The flag is kept with the character, so loading another profile does not bring the question back
+
+## 0.11.47.50 (2026-11-27 13:25)
+- c: Opt-in per character: a character DreamSuite has not seen before starts with every module off and the modules' own defaults, instead of copying the settings of the character you played last. The setup wizard is offered to it, and what it enables is stored in its own profile. Loading another character's profile still loads that profile's settings together with its enabled modules
+
+## 0.11.46.49 (2026-11-27 13:15)
+- c: Setup wizard: it opens for every brand new character (level 1 that DreamSuite has not seen yet), not only on a fresh install. Existing characters are not asked
+- c: GCDDot starts unlocked the first time it is switched on, like OrbMeter, so it can be found and moved (it is otherwise invisible with FadeOut)
+- c: SimpleAlerts: groups hang from the top-left corner of their first icon, so they no longer shift up, down, left or right when icons come and go or the size changes. Groups saved with the old centred anchor are converted on first load
+- d: DreamScore: Hardcore detection looks for the exact "Hardcore Challenger" buff; the question is asked once per character, when the buff is first seen (level 1 on a new Hardcore character, or the first login with the addon on an existing one)
+
+## 0.11.45.48 (2026-11-27 02:52)
+- c: SimpleActions is now called SimpleAlerts (the module, its folder, its icon; the commands /sa and /simplealerts). Your groups and settings carry over
+- c: New icons for every module: one simple picture each, in a shared tile, instead of the busy artwork
+
+## 0.11.44.47 (2026-11-27 02:49)
+- d: Setup wizard: the bullet points under each showcase follow each other with an even gap, so wrapped lines no longer crowd or overlap (DreamScore page); the showcase box is a little taller and the DreamScore caption sits inside it
+- d: Hub: the module rows are a bit tighter (43 instead of 46 px, starting higher) so all ten fit above the footer
+
+## 0.11.44.46 (2026-11-27 02:33)
+- c: SimpleActions: "Fade in before that" in the icon menu. A stacking proc can show faintly before it is complete: with 2 steps, Maelstrom Weapon is 20% at 3 stacks, 50% at 4 and full, with its effect and sound, at 5. Presets of 1, 2 or 3 steps below the full amount
+- c: SimpleActions: "Copy look and sound to the group" gives every icon in a group the swipe, timer, stack, effect and sound settings of the one you set up
+- d: SimpleActions: with tooltips on, the icons took the mouse and the groups could not be dragged. While unlocked the icons now let the drag through; tooltips work when locked
+
+## 0.11.43.46 (2026-11-27 02:40)
+- d: SimpleActions: opening the Icons tab raised a Lua error in the real game (Show/Hide on text was written with SetShown, which 3.3.5a does not have)
+
+## 0.11.43.45 (2026-11-27 02:20)
+- c: SimpleActions redesigned as alerts: the settings show only your own class. The left side is a scrollable list of its icons, grouped by talent tree; drag an icon to a group on the right (or click it to add it to the first group). Groups have a name, their own size, spacing, icons per row, horizontal or vertical layout and an optional "only in combat", and are moved on screen separately (/sa unlock, /sa lock)
+- c: SimpleActions: right click an icon in a group for its own settings: when it is shown (always, only while active, only while missing; for cooldowns only while recharging or ready), show only from a number of stacks, clock swipe, timer text and stack count on or off, visual effect (none, glow, pulse, flash) and a sound that plays once when the icon starts asking for attention. Example: Maelstrom Weapon shown only at 5 stacks, flashing, without clock swipe
+- c: SimpleActions: picks from the first version become "Group 1" automatically. Groups and their settings are part of the profile. The class switcher for preparing other classes is gone; only your own class is shown
+
+## 0.11.42.45 (2026-11-26 20:55)
+- c: New module SimpleActions, built on the Shaman Alerts prototype: every class and talent tree has its spells, talent procs, debuffs and cooldowns (about 590 entries) as icons in the settings. Left click an icon to pick it, right click to change how it behaves. The picks of your own class show on screen as a movable row of icons (/sa unlock, /sa lock)
+- c: SimpleActions icons: a proc lights up with its stacks and time left, a stacking proc such as Maelstrom Weapon glows when complete, a missing shield, armor or stance lights up, a debuff of yours on the target and a cooldown with its swirl and ready state. Options for size, spacing, icons per row, timers, glow, tooltips, only in combat, and following your active talent tree
+- c: SimpleActions picks are saved per class inside the DreamSuite profile, so they follow the profile to every character that uses it, and other classes can be prepared from any character. `/sa audit` lists entries this client does not know under their id and name
+
 ## 0.11.41.45 (2026-11-24 22:21)
 - c: InventoryPlus: the Suggested setup follows the number of bags you carry. No extra bags, no suggestion. With 1 extra bag the backpack takes everything and the bag takes Crafting; 2 bags: backpack Quest, Reagents, Gear, Weapons and Misc, Crafting, then Consumables, Conjured, Raw Food and Junk; 3 and 4 bags split it further. The button's tooltip shows what you would get
 - c: DreamScore: hover the score on the character window to see the stat priority of your spec (weights, hit and defense caps)

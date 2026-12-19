@@ -2,7 +2,7 @@
 ## Title: DreamSuite |cff888888by|r |cffffc800X08|r |cff888888|||r |cffff7d0aDreamwind (Chromiecraft-EU)|r
 ## Notes: All the X08 addons in one: switch each module on or off and change its settings from one window.
 ## Author: X08 || Dreamwind (Chromiecraft-EU)
-## Version: 0.11.41.45
+## Version: 0.11.56.58
 ## SavedVariables: DreamSuiteDB
 ## SavedVariablesPerCharacter: DreamSuiteCharDB
 ## X-X08-Slash: /ds
@@ -10,6 +10,7 @@
 Core\Core.lua
 Core\Changelog.lua
 UI\Widgets.lua
+UI\Snap.lua
 Core\Options.lua
 UI\Hub.lua
 UI\Wizard.lua
@@ -33,3 +34,5 @@ Modules\DreamScore\Effects.lua
 Modules\DreamScore\Weights.lua
 Modules\DreamScore\Stash.lua
 Modules\DreamScore\Hint.lua
+Modules\SimpleAlerts\Spells.lua
+Modules\SimpleAlerts\SimpleAlerts.lua
